@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР — СФК-12</title>
+
+<!-- ═══ PWA ═══ -->
+<meta name="theme-color" content="#000a02">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="СФК-12">
+<meta name="application-name" content="СФК-12">
+<meta name="description" content="Calculadora Financeira Especial RPN — estilo soviético">
+<link rel="manifest" id="pwa-manifest">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000a02'/%3E%3Crect x='16' y='16' width='480' height='480' fill='none' stroke='%2300ff41' stroke-width='10'/%3E%3Ctext x='256' y='210' font-family='monospace' font-size='90' fill='%2300ff41' text-anchor='middle'%3EСФК%3C/text%3E%3Ctext x='256' y='315' font-family='monospace' font-size='64' fill='%2300b32c' text-anchor='middle'%3E-12-%3C/text%3E%3Ctext x='256' y='390' font-family='monospace' font-size='30' fill='%23004a10' text-anchor='middle'%3EFINANC%20%2F%2F%20RPN%3C/text%3E%3C/svg%3E">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00b32c;
+    --green-dark: #003d0f;
+    --green-glow: rgba(0,255,65,0.15);
+    --bg: #000a02;
+    --amber: #ffb000;
+    --red: #ff2200;
+    --scanline: rgba(0,0,0,0.18);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* CRT scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--scanline) 0px,
+      var(--scanline) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* CRT vignette */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* CRT flicker */
+  @keyframes flicker {
+    0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:0.95} 94%{opacity:1} 97%{opacity:0.98}
+  }
+
+  /* Phosphor glow text */
+  .glow {
+    text-shadow:
+      0 0 4px var(--green),
+      0 0 10px var(--green),
+      0 0 20px rgba(0,255,65,0.5);
+  }
+  .glow-dim {
+    text-shadow: 0 0 4px var(--green-dim), 0 0 8px rgba(0,179,44,0.3);
+  }
+  .glow-amber {
+    color: var(--amber);
+    text-shadow: 0 0 4px var(--amber), 0 0 12px rgba(255,176,0,0.4);
+  }
+  .glow-red {
+    color: var(--red);
+    text-shadow: 0 0 4px var(--red), 0 0 12px rgba(255,34,0,0.4);
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    display: none;
+    width: 100vw;
+    height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: flicker 8s infinite;
+  }
+  .screen.active { display: flex; }
+
+  /* ── BOOT SCREEN ── */
+  #boot-screen {
+    font-family: 'VT323', monospace;
+    font-size: 1.4rem;
+    padding: 2rem;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  #boot-screen .boot-line {
+    opacity: 0;
+    margin: 0.2rem 0;
+    transition: opacity 0.1s;
+  }
+  #boot-screen .boot-line.visible { opacity: 1; }
+  .boot-title {
+    font-size: 2.2rem;
+    margin-bottom: 1.5rem;
+    letter-spacing: 2px;
+  }
+  @keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+  .cursor { animation: blink 0.7s infinite; }
+
+  /* ── LOGIN SCREEN ── */
+  #login-screen {
+    font-family: 'VT323', monospace;
+  }
+  .login-box {
+    border: 1px solid var(--green-dim);
+    box-shadow: 0 0 30px var(--green-glow), inset 0 0 20px rgba(0,255,65,0.03);
+    padding: 2.5rem 3rem;
+    min-width: 480px;
+    max-width: 95vw;
+  }
+  .login-title {
+    font-size: 1.1rem;
+    color: var(--green-dim);
+    margin-bottom: 0.3rem;
+    letter-spacing: 3px;
+  }
+  .login-main-title {
+    font-size: 2rem;
+    letter-spacing: 2px;
+    margin-bottom: 0.2rem;
+  }
+  .login-subtitle {
+    font-size: 1.1rem;
+    color: var(--green-dim);
+    margin-bottom: 2rem;
+    letter-spacing: 2px;
+  }
+  .login-field {
+    margin: 1rem 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 1.3rem;
+  }
+  .login-field label {
+    color: var(--green-dim);
+    width: 100px;
+    letter-spacing: 1px;
+  }
+  .login-field input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1.3rem;
+    outline: none;
+    flex: 1;
+    padding: 0.2rem 0.4rem;
+    text-shadow: 0 0 6px var(--green);
+    caret-color: var(--green);
+  }
+  .login-btn {
+    margin-top: 2rem;
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1.4rem;
+    padding: 0.5rem 2rem;
+    cursor: pointer;
+    letter-spacing: 3px;
+    transition: all 0.2s;
+    text-shadow: 0 0 6px var(--green);
+    box-shadow: 0 0 10px rgba(0,255,65,0.2);
+    width: 100%;
+  }
+  .login-btn:hover {
+    background: rgba(0,255,65,0.1);
+    box-shadow: 0 0 20px rgba(0,255,65,0.4);
+  }
+  .login-error {
+    margin-top: 1rem;
+    font-size: 1.2rem;
+    min-height: 1.5rem;
+    letter-spacing: 1px;
+  }
+  .login-divider {
+    border: none;
+    border-top: 1px solid var(--green-dark);
+    margin: 1.5rem 0;
+  }
+
+  /* ── MAIN CALCULATOR ── */
+  #calc-screen {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 1rem;
+    font-family: 'VT323', monospace;
+    overflow-y: auto;
+    flex-wrap: wrap;
+  }
+
+  .calc-panel {
+    border: 1px solid var(--green-dim);
+    box-shadow: 0 0 25px var(--green-glow);
+    padding: 1.2rem;
+    min-width: 340px;
+    max-width: 400px;
+    flex: 1;
+  }
+
+  .panel-title {
+    font-size: 0.85rem;
+    color: var(--green-dim);
+    letter-spacing: 4px;
+    margin-bottom: 0.8rem;
+    border-bottom: 1px solid var(--green-dark);
+    padding-bottom: 0.4rem;
+  }
+
+  /* Header bar */
+  .calc-header {
+    font-size: 0.75rem;
+    color: var(--green-dim);
+    letter-spacing: 3px;
+    margin-bottom: 0.3rem;
+  }
+  .calc-main-title {
+    font-family: 'VT323', monospace;
+    font-size: 1.6rem;
+    letter-spacing: 2px;
+    margin-bottom: 0.2rem;
+  }
+  .calc-subtitle {
+    font-size: 0.75rem;
+    color: var(--green-dim);
+    letter-spacing: 2px;
+    margin-bottom: 1rem;
+  }
+
+  /* Stack display */
+  .stack-display {
+    background: rgba(0,255,65,0.03);
+    border: 1px solid var(--green-dark);
+    padding: 0.7rem 1rem;
+    margin-bottom: 0.8rem;
+    font-size: 1rem;
+  }
+  .stack-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.15rem 0;
+    font-size: 0.95rem;
+    color: var(--green-dim);
+  }
+  .stack-row.stack-x {
+    color: var(--green);
+    font-size: 1.1rem;
+    border-top: 1px solid var(--green-dark);
+    margin-top: 0.3rem;
+    padding-top: 0.4rem;
+  }
+  .stack-val { letter-spacing: 1px; }
+
+  /* Main display */
+  .main-display {
+    background: rgba(0,30,5,0.8);
+    border: 1px solid var(--green);
+    padding: 0.8rem 1.2rem;
+    margin-bottom: 1rem;
+    text-align: right;
+    box-shadow: inset 0 0 15px rgba(0,255,65,0.08), 0 0 10px rgba(0,255,65,0.1);
+  }
+  .display-label {
+    font-size: 0.75rem;
+    color: var(--green-dim);
+    letter-spacing: 3px;
+    text-align: left;
+    margin-bottom: 0.3rem;
+  }
+  .display-value {
+    font-size: 2.2rem;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px var(--green), 0 0 20px rgba(0,255,65,0.4);
+    min-height: 2.6rem;
+    word-break: break-all;
+  }
+  .display-entry {
+    font-size: 1rem;
+    color: var(--green-dim);
+    text-align: left;
+    min-height: 1.2rem;
+    margin-top: 0.2rem;
+  }
+
+  /* Buttons grid */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    margin-bottom: 0.8rem;
+  }
+  .btn-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 0.8rem;
+  }
+
+  .calc-btn {
+    background: rgba(0,255,65,0.04);
+    border: 1px solid var(--green-dark);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 0.95rem;
+    padding: 0.45rem 0.2rem;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.1s;
+    text-align: center;
+    position: relative;
+    min-height: 38px;
+  }
+  .calc-btn:hover {
+    background: rgba(0,255,65,0.12);
+    border-color: var(--green);
+    box-shadow: 0 0 8px rgba(0,255,65,0.3);
+    color: #fff;
+    text-shadow: 0 0 6px var(--green);
+  }
+  .calc-btn:active {
+    background: rgba(0,255,65,0.25);
+    transform: scale(0.97);
+  }
+  .calc-btn.btn-enter {
+    grid-column: span 2;
+    background: rgba(0,255,65,0.08);
+    border-color: var(--green-dim);
+    font-size: 1.1rem;
+    letter-spacing: 2px;
+  }
+  .calc-btn.btn-fn {
+    color: var(--amber);
+    border-color: #3d2b00;
+    font-size: 0.85rem;
+  }
+  .calc-btn.btn-fn:hover {
+    background: rgba(255,176,0,0.12);
+    border-color: var(--amber);
+    box-shadow: 0 0 8px rgba(255,176,0,0.3);
+    color: #fff;
+    text-shadow: 0 0 6px var(--amber);
+  }
+  .calc-btn.btn-op {
+    color: #88ff99;
+    font-size: 1.2rem;
+  }
+  .calc-btn.btn-clear {
+    color: var(--red);
+    border-color: #3d0000;
+  }
+  .calc-btn.btn-clear:hover {
+    background: rgba(255,34,0,0.12);
+    border-color: var(--red);
+    box-shadow: 0 0 8px rgba(255,34,0,0.3);
+  }
+  .btn-sublabel {
+    display: block;
+    font-size: 0.55rem;
+    color: var(--green-dim);
+    letter-spacing: 0;
+    margin-top: 1px;
+  }
+
+  /* Info panel */
+  .info-panel {
+    font-size: 0.85rem;
+    color: var(--green-dim);
+    border-top: 1px solid var(--green-dark);
+    padding-top: 0.5rem;
+    letter-spacing: 1px;
+  }
+  .user-badge {
+    display: inline-block;
+    border: 1px solid var(--green-dim);
+    padding: 0.1rem 0.5rem;
+    font-size: 0.75rem;
+    margin-bottom: 0.4rem;
+    letter-spacing: 2px;
+  }
+
+  /* ── RIGHT PANEL: MODALS / OUTPUT ── */
+  .right-panel {
+    border: 1px solid var(--green-dim);
+    box-shadow: 0 0 25px var(--green-glow);
+    padding: 1.2rem;
+    min-width: 340px;
+    max-width: 420px;
+    flex: 1;
+    font-family: 'VT323', monospace;
+    min-height: 400px;
+    display: flex;
+    flex-direction: column;
+  }
+  .right-panel .panel-title {
+    font-size: 0.85rem;
+    letter-spacing: 4px;
+    margin-bottom: 1rem;
+  }
+  .output-area {
+    flex: 1;
+    overflow-y: auto;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--green-dim);
+    max-height: 60vh;
+    padding-right: 0.5rem;
+  }
+  .output-area::-webkit-scrollbar { width: 4px; }
+  .output-area::-webkit-scrollbar-track { background: var(--bg); }
+  .output-area::-webkit-scrollbar-thumb { background: var(--green-dark); }
+
+  .output-line { margin: 0.1rem 0; }
+  .output-line.out-result { color: var(--green); font-size: 1.1rem; }
+  .output-line.out-error  { color: var(--red); }
+  .output-line.out-label  { color: var(--amber); letter-spacing: 2px; margin-top: 0.5rem; }
+  .output-line.out-dim    { color: #004a10; }
+
+  /* TVM / CF / AMORT forms */
+  .fin-form {
+    display: none;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+  .fin-form.active { display: flex; }
+  .fin-row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 1.1rem;
+  }
+  .fin-row label {
+    width: 70px;
+    color: var(--green-dim);
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+  .fin-row input, .fin-row select {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--green-dark);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1.1rem;
+    outline: none;
+    flex: 1;
+    padding: 0.1rem 0.3rem;
+    caret-color: var(--green);
+  }
+  .fin-row select option { background: #001a04; color: var(--green); }
+  .fin-btn-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .fin-btn {
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1rem;
+    padding: 0.3rem 0.8rem;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.15s;
+  }
+  .fin-btn:hover {
+    background: rgba(0,255,65,0.1);
+    box-shadow: 0 0 8px rgba(0,255,65,0.3);
+  }
+  .fin-btn.amber {
+    border-color: #3d2b00;
+    color: var(--amber);
+  }
+  .fin-btn.amber:hover { background: rgba(255,176,0,0.1); }
+
+  /* CF list */
+  .cf-list {
+    font-size: 0.9rem;
+    max-height: 120px;
+    overflow-y: auto;
+    border: 1px solid var(--green-dark);
+    padding: 0.4rem;
+    margin: 0.4rem 0;
+    color: var(--green-dim);
+  }
+
+  /* Admin panel */
+  .admin-list {
+    font-size: 1rem;
+    margin: 0.5rem 0;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+  .admin-user-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.2rem 0;
+    border-bottom: 1px solid var(--green-dark);
+  }
+  .admin-del-btn {
+    background: transparent;
+    border: 1px solid #3d0000;
+    color: var(--red);
+    font-family: 'VT323', monospace;
+    font-size: 0.85rem;
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+  }
+  .admin-del-btn:hover { background: rgba(255,34,0,0.1); }
+
+  /* Amort table */
+  .amort-table {
+    font-size: 0.78rem;
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 0.5rem;
+  }
+  .amort-table th {
+    color: var(--amber);
+    border-bottom: 1px solid var(--green-dark);
+    padding: 0.2rem 0.3rem;
+    text-align: right;
+    letter-spacing: 1px;
+    font-weight: normal;
+  }
+  .amort-table td {
+    padding: 0.15rem 0.3rem;
+    text-align: right;
+    color: var(--green-dim);
+    border-bottom: 1px solid rgba(0,60,20,0.3);
+  }
+  .amort-table td:first-child { color: var(--amber); }
+
+  /* Help */
+  .help-section { margin-bottom: 1rem; }
+  .help-section-title {
+    color: var(--amber);
+    font-size: 1rem;
+    letter-spacing: 2px;
+    border-bottom: 1px solid #3d2b00;
+    padding-bottom: 0.2rem;
+    margin-bottom: 0.4rem;
+  }
+  .help-row {
+    display: flex;
+    gap: 1rem;
+    margin: 0.2rem 0;
+    font-size: 0.9rem;
+  }
+  .help-cmd { color: var(--green); width: 110px; flex-shrink: 0; }
+  .help-desc { color: var(--green-dim); }
+
+  /* Memory display */
+  .mem-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    font-size: 0.8rem;
+    margin-top: 0.5rem;
+  }
+  .mem-cell {
+    border: 1px solid var(--green-dark);
+    padding: 0.2rem 0.3rem;
+    color: var(--green-dim);
+    text-align: center;
+  }
+  .mem-cell.has-val { color: var(--green); border-color: var(--green-dim); }
+
+  /* Notifications */
+  .notif {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    background: var(--bg);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1rem;
+    padding: 0.5rem 1rem;
+    z-index: 10000;
+    letter-spacing: 2px;
+    box-shadow: 0 0 15px rgba(0,255,65,0.3);
+    display: none;
+  }
+  .notif.show { display: block; animation: notif-anim 2.5s forwards; }
+  @keyframes notif-anim {
+    0%{opacity:0;transform:translateY(-10px)}
+    10%{opacity:1;transform:translateY(0)}
+    80%{opacity:1}
+    100%{opacity:0}
+  }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--green-dark); }
+
+  @media(max-width:800px) {
+    #calc-screen { flex-direction: column; align-items: center; }
+    .calc-panel, .right-panel { min-width: 95vw; max-width: 98vw; }
+  }
+
+  /* Safe area para celulares com notch */
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* Botão instalar PWA */
+  .install-btn {
+    display: none;
+    margin-top: 1rem;
+    background: transparent;
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    font-family: 'VT323', monospace;
+    font-size: 1.1rem;
+    padding: 0.4rem 1.5rem;
+    cursor: pointer;
+    letter-spacing: 3px;
+    width: 100%;
+    transition: all 0.2s;
+    text-shadow: 0 0 6px var(--amber);
+    box-shadow: 0 0 10px rgba(255,176,0,0.15);
+    animation: blink 1.4s infinite;
+  }
+  .install-btn:hover {
+    background: rgba(255,176,0,0.1);
+    box-shadow: 0 0 20px rgba(255,176,0,0.4);
+  }
+
+  /* Melhoria mobile: botões maiores em telas pequenas */
+  @media(max-width:420px) {
+    .calc-btn { font-size: 0.85rem; min-height: 42px; padding: 0.5rem 0.1rem; }
+    .display-value { font-size: 1.8rem; }
+    .calc-main-title { font-size: 1.2rem; }
+    .stack-display { padding: 0.4rem 0.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif"></div>
+
+<!-- ══════════════════ BOOT SCREEN ══════════════════ -->
+<div class="screen active" id="boot-screen">
+  <div class="boot-title glow">СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР</div>
+  <div id="boot-lines"></div>
+  <div style="margin-top:1rem; color:var(--green-dim); font-size:1rem; letter-spacing:2px;">
+    Calculadora Financeira Especial &nbsp;//&nbsp; СФК-12 &nbsp;//&nbsp; УРСР &nbsp;//&nbsp; 1978
+  </div>
+</div>
+
+<!-- ══════════════════ LOGIN SCREEN ══════════════════ -->
+<div class="screen" id="login-screen">
+  <div class="login-box">
+    <div class="login-title glow-dim">ИДЕНТИФИКАЦИЯ ПОЛЬЗОВАТЕЛЯ</div>
+    <div class="login-main-title glow">СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР</div>
+    <div class="login-subtitle glow-dim">СФК-12 &nbsp;|&nbsp; RPN &nbsp;|&nbsp; 1978</div>
+    <hr class="login-divider">
+    <div class="login-field">
+      <label>ЛОГИН</label>
+      <input type="text" id="login-user" autocomplete="off" spellcheck="false" placeholder="usuário_">
+    </div>
+    <div class="login-field">
+      <label>ПАРОЛЬ</label>
+      <input type="password" id="login-pass" placeholder="••••••••">
+    </div>
+    <button class="login-btn glow" onclick="doLogin()">▶ ИДЕНТИФИКАЦИЯ / ENTRAR</button>
+    <button class="install-btn" id="install-btn" onclick="installPWA()">⬇ INSTALAR APP NO CELULAR</button>
+    <div class="login-error glow-red" id="login-error"></div>
+    <div style="margin-top:1.5rem;text-align:center;">
+      <button onclick="resetAdmin()" style="background:transparent;border:none;color:var(--green-dark);font-family:'VT323',monospace;font-size:0.8rem;cursor:pointer;letter-spacing:1px;">
+        [ resetar admin para padrão ]
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ CALCULATOR SCREEN ══════════════════ -->
+<div class="screen" id="calc-screen">
+
+  <!-- LEFT: CALCULATOR -->
+  <div class="calc-panel">
+    <div class="calc-header glow-dim">СФК-12 &nbsp;//&nbsp; СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР</div>
+    <div class="calc-main-title glow">СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР</div>
+    <div class="calc-subtitle glow-dim">Calculadora Financeira Especial &nbsp;//&nbsp; RPN MODE &nbsp;//&nbsp; 1978</div>
+
+    <!-- Stack -->
+    <div class="stack-display">
+      <div class="stack-row"><span>T</span><span class="stack-val" id="st-T">0.0000</span></div>
+      <div class="stack-row"><span>Z</span><span class="stack-val" id="st-Z">0.0000</span></div>
+      <div class="stack-row"><span>Y</span><span class="stack-val" id="st-Y">0.0000</span></div>
+      <div class="stack-row stack-x"><span>X ▶</span><span class="stack-val" id="st-X">0.0000</span></div>
+    </div>
+
+    <!-- Main display -->
+    <div class="main-display">
+      <div class="display-label">DISPLAY &nbsp;//&nbsp; ДИСПЛЕЙ</div>
+      <div class="display-value glow" id="main-display">0.0000</div>
+      <div class="display-entry glow-dim" id="entry-display">&nbsp;</div>
+    </div>
+
+    <!-- Buttons -->
+    <!-- Row 0: Financial -->
+    <div class="btn-grid" style="margin-bottom:3px;">
+      <button class="calc-btn btn-fn" onclick="openPanel('tvm')">TVM<span class="btn-sublabel">N·I·PV·PMT·FV</span></button>
+      <button class="calc-btn btn-fn" onclick="openPanel('cf')">CF<span class="btn-sublabel">NPV·IRR</span></button>
+      <button class="calc-btn btn-fn" onclick="openPanel('amort')">AMORT<span class="btn-sublabel">Price·SAC</span></button>
+      <button class="calc-btn btn-fn" onclick="openPanel('pct')">%<span class="btn-sublabel">Porcentagem</span></button>
+      <button class="calc-btn btn-fn" onclick="openPanel('mem')">MEM<span class="btn-sublabel">STO·RCL</span></button>
+    </div>
+
+    <!-- Row 1: Math -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="calcSqrt()">√x</button>
+      <button class="calc-btn" onclick="calcYX()">yˣ</button>
+      <button class="calc-btn" onclick="calc1X()">1/x</button>
+      <button class="calc-btn" onclick="calcLN()">LN</button>
+      <button class="calc-btn" onclick="calcEXP()">eˣ</button>
+    </div>
+
+    <!-- Row 2: Stack ops -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="calcINT()">INT</button>
+      <button class="calc-btn" onclick="calcFRAC()">FRAC</button>
+      <button class="calc-btn" onclick="calcABS()">ABS</button>
+      <button class="calc-btn" onclick="calcLASTX()">LAST x</button>
+      <button class="calc-btn btn-clear" onclick="calcCLST()">CLR STK</button>
+    </div>
+
+    <!-- Row 3: Digits 7-8-9 / ops -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="inputDigit('7')">7</button>
+      <button class="calc-btn" onclick="inputDigit('8')">8</button>
+      <button class="calc-btn" onclick="inputDigit('9')">9</button>
+      <button class="calc-btn btn-op" onclick="doOp('/')">÷</button>
+      <button class="calc-btn btn-clear" onclick="calcCLX()">CLx</button>
+    </div>
+
+    <!-- Row 4: 4-5-6 -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="inputDigit('4')">4</button>
+      <button class="calc-btn" onclick="inputDigit('5')">5</button>
+      <button class="calc-btn" onclick="inputDigit('6')">6</button>
+      <button class="calc-btn btn-op" onclick="doOp('*')">×</button>
+      <button class="calc-btn" onclick="calcCHS()">CHS</button>
+    </div>
+
+    <!-- Row 5: 1-2-3 -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="inputDigit('1')">1</button>
+      <button class="calc-btn" onclick="inputDigit('2')">2</button>
+      <button class="calc-btn" onclick="inputDigit('3')">3</button>
+      <button class="calc-btn btn-op" onclick="doOp('-')">−</button>
+      <button class="calc-btn btn-clear" onclick="backspace()">⌫</button>
+    </div>
+
+    <!-- Row 6: 0 . ENTER + -->
+    <div class="btn-grid">
+      <button class="calc-btn" onclick="inputDigit('0')">0</button>
+      <button class="calc-btn" onclick="inputDot()">.</button>
+      <button class="calc-btn btn-enter" onclick="doEnter()">ENTER ↑</button>
+      <button class="calc-btn btn-op" onclick="doOp('+')">+</button>
+    </div>
+
+    <!-- Info -->
+    <div class="info-panel">
+      <span class="user-badge glow-dim" id="user-badge">USER</span>
+      &nbsp; LAST x: <span id="lastx-disp" style="color:var(--green)">0.0000</span>
+      &nbsp;&nbsp;
+      <button class="fin-btn" style="font-size:0.75rem;padding:0.1rem 0.5rem;" onclick="openPanel('help')">HELP</button>
+      <button class="fin-btn" style="font-size:0.75rem;padding:0.1rem 0.5rem;margin-left:4px;" id="admin-btn" onclick="openPanel('admin')" hidden>ADMIN</button>
+      <button class="fin-btn" style="font-size:0.75rem;padding:0.1rem 0.5rem;margin-left:4px;border-color:#3d0000;color:var(--red);" onclick="doLogout()">SAIR</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: PANEL OUTPUT -->
+  <div class="right-panel" id="right-panel">
+    <div class="panel-title glow-dim" id="right-title">OUTPUT // ВЫВОД</div>
+    <div class="output-area" id="output-area">
+      <div class="output-line out-dim">══════════════════════════════</div>
+      <div class="output-line out-label">SISTEMA INICIADO</div>
+      <div class="output-line out-dim">Digite números e use os botões.</div>
+      <div class="output-line out-dim">Em RPN: insira os operandos</div>
+      <div class="output-line out-dim">e pressione ENTER entre eles.</div>
+      <div class="output-line out-dim">──────────────────────────────</div>
+      <div class="output-line out-dim">Ex: 100 ENTER 15 ÷ = 6.6667</div>
+      <div class="output-line out-dim">══════════════════════════════</div>
+    </div>
+
+    <!-- TVM FORM -->
+    <div class="fin-form" id="form-tvm">
+      <div class="fin-row"><label>N</label><input type="number" id="tvm-n" placeholder="períodos"></div>
+      <div class="fin-row"><label>I (%)</label><input type="number" id="tvm-i" placeholder="taxa"></div>
+      <div class="fin-row"><label>PV</label><input type="number" id="tvm-pv" placeholder="valor presente"></div>
+      <div class="fin-row"><label>PMT</label><input type="number" id="tvm-pmt" placeholder="pagamento"></div>
+      <div class="fin-row"><label>FV</label><input type="number" id="tvm-fv" placeholder="valor futuro"></div>
+      <div class="fin-row"><label>Calcular</label>
+        <select id="tvm-find">
+          <option value="FV">FV</option>
+          <option value="PV">PV</option>
+          <option value="PMT">PMT</option>
+          <option value="N">N</option>
+          <option value="I">I</option>
+        </select>
+      </div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="calcTVM()">▶ CALCULAR</button>
+        <button class="fin-btn" onclick="clearTVM()">LIMPAR</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="tvm-result" style="margin-top:0.5rem;font-size:1.1rem;min-height:1.5rem;"></div>
+    </div>
+
+    <!-- CF FORM -->
+    <div class="fin-form" id="form-cf">
+      <div class="fin-row"><label>Fluxo</label><input type="number" id="cf-val" placeholder="valor (CF0 = investimento)"></div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="addCF()">+ ADICIONAR</button>
+        <button class="fin-btn btn-clear" style="border-color:#3d0000;color:var(--red);" onclick="clearCF()">LIMPAR</button>
+      </div>
+      <div class="cf-list" id="cf-list">(nenhum fluxo)</div>
+      <div class="fin-row"><label>Taxa (%)</label><input type="number" id="cf-rate" placeholder="para NPV"></div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="calcNPV()">NPV</button>
+        <button class="fin-btn" onclick="calcIRR()">IRR</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="cf-result" style="margin-top:0.5rem;font-size:1.1rem;min-height:1.5rem;"></div>
+    </div>
+
+    <!-- AMORT FORM -->
+    <div class="fin-form" id="form-amort">
+      <div class="fin-row"><label>PV</label><input type="number" id="am-pv" placeholder="valor presente"></div>
+      <div class="fin-row"><label>I (%)</label><input type="number" id="am-i" placeholder="taxa por período"></div>
+      <div class="fin-row"><label>N</label><input type="number" id="am-n" placeholder="períodos"></div>
+      <div class="fin-row"><label>Tipo</label>
+        <select id="am-tipo">
+          <option value="price">Price (parcela fixa)</option>
+          <option value="sac">SAC (amort. fixa)</option>
+        </select>
+      </div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="calcAmort()">▶ GERAR TABELA</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="amort-result" style="margin-top:0.5rem;overflow-x:auto;max-height:200px;overflow-y:auto;font-size:0.85rem;"></div>
+    </div>
+
+    <!-- PCT FORM -->
+    <div class="fin-form" id="form-pct">
+      <div style="font-size:1rem;color:var(--green-dim);margin-bottom:0.5rem;letter-spacing:1px;">OPERAÇÃO:</div>
+      <div class="fin-btn-row" style="flex-wrap:wrap;gap:6px;">
+        <button class="fin-btn" onclick="pctOp(1)">% de valor</button>
+        <button class="fin-btn" onclick="pctOp(2)">Variação %</button>
+        <button class="fin-btn" onclick="pctOp(3)">Acréscimo %</button>
+        <button class="fin-btn" onclick="pctOp(4)">Desconto %</button>
+      </div>
+      <div class="fin-row" style="margin-top:0.8rem;"><label id="pct-lbl1">Base</label><input type="number" id="pct-a" placeholder="valor"></div>
+      <div class="fin-row"><label id="pct-lbl2">Taxa (%)</label><input type="number" id="pct-b" placeholder="taxa ou novo valor"></div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="calcPct()">▶ CALCULAR</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="pct-result" style="margin-top:0.5rem;font-size:1.2rem;min-height:1.5rem;"></div>
+    </div>
+
+    <!-- MEMORY FORM -->
+    <div class="fin-form" id="form-mem">
+      <div style="font-size:1rem;color:var(--green-dim);letter-spacing:1px;">Registradores (0–19):</div>
+      <div class="mem-grid" id="mem-grid"></div>
+      <div class="fin-row" style="margin-top:0.8rem;"><label>STO</label><input type="number" id="mem-slot" min="0" max="19" placeholder="0-19"></div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="doSTO()">STO (salvar X)</button>
+        <button class="fin-btn" onclick="doRCL()">RCL (recuperar)</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="mem-result" style="margin-top:0.5rem;font-size:1rem;min-height:1.2rem;color:var(--green);"></div>
+    </div>
+
+    <!-- HELP -->
+    <div class="fin-form" id="form-help" style="overflow-y:auto;max-height:65vh;gap:0;">
+      <div class="help-section">
+        <div class="help-section-title">OPERAÇÕES BÁSICAS (RPN)</div>
+        <div class="help-row"><span class="help-cmd">Números</span><span class="help-desc">Clique nos botões numéricos</span></div>
+        <div class="help-row"><span class="help-cmd">ENTER ↑</span><span class="help-desc">Empilha o número atual</span></div>
+        <div class="help-row"><span class="help-cmd">+ − × ÷</span><span class="help-desc">Opera X e Y da pilha</span></div>
+        <div class="help-row"><span class="help-cmd">CHS</span><span class="help-desc">Inverte o sinal de X</span></div>
+        <div class="help-row"><span class="help-cmd">⌫</span><span class="help-desc">Apaga último dígito</span></div>
+        <div class="help-row"><span class="help-cmd">CLx</span><span class="help-desc">Zera o registrador X</span></div>
+        <div class="help-row"><span class="help-cmd">CLR STK</span><span class="help-desc">Limpa toda a pilha</span></div>
+      </div>
+      <div class="help-section">
+        <div class="help-section-title">MATEMÁTICAS</div>
+        <div class="help-row"><span class="help-cmd">√x</span><span class="help-desc">Raiz quadrada de X</span></div>
+        <div class="help-row"><span class="help-cmd">yˣ</span><span class="help-desc">Y elevado a X</span></div>
+        <div class="help-row"><span class="help-cmd">1/x</span><span class="help-desc">Inverso de X</span></div>
+        <div class="help-row"><span class="help-cmd">LN</span><span class="help-desc">Logaritmo natural</span></div>
+        <div class="help-row"><span class="help-cmd">eˣ</span><span class="help-desc">Exponencial de X</span></div>
+        <div class="help-row"><span class="help-cmd">INT</span><span class="help-desc">Parte inteira de X</span></div>
+        <div class="help-row"><span class="help-cmd">FRAC</span><span class="help-desc">Parte fracionária de X</span></div>
+        <div class="help-row"><span class="help-cmd">ABS</span><span class="help-desc">Valor absoluto de X</span></div>
+        <div class="help-row"><span class="help-cmd">LAST x</span><span class="help-desc">Recupera último X</span></div>
+      </div>
+      <div class="help-section">
+        <div class="help-section-title">FINANCEIRAS</div>
+        <div class="help-row"><span class="help-cmd">TVM</span><span class="help-desc">N, I, PV, PMT, FV — calcula qualquer variável</span></div>
+        <div class="help-row"><span class="help-cmd">CF</span><span class="help-desc">Fluxos de caixa — NPV e TIR (IRR)</span></div>
+        <div class="help-row"><span class="help-cmd">AMORT</span><span class="help-desc">Tabela Price ou SAC completa</span></div>
+        <div class="help-row"><span class="help-cmd">%</span><span class="help-desc">Porcentagem, variação, acréscimo, desconto</span></div>
+      </div>
+      <div class="help-section">
+        <div class="help-section-title">MEMÓRIA</div>
+        <div class="help-row"><span class="help-cmd">MEM → STO</span><span class="help-desc">Armazena X em M[0..19]</span></div>
+        <div class="help-row"><span class="help-cmd">MEM → RCL</span><span class="help-desc">Recupera M[n] e empilha</span></div>
+      </div>
+      <div class="fin-btn-row" style="margin-top:0.5rem;">
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+    </div>
+
+    <!-- ADMIN PANEL -->
+    <div class="fin-form" id="form-admin">
+      <div style="font-size:1rem;color:var(--amber);letter-spacing:2px;margin-bottom:0.5rem;">ПАНЕЛЬ АДМИНИСТРАТОРА</div>
+      <div class="admin-list" id="admin-user-list"></div>
+      <hr style="border-color:var(--green-dark);margin:0.5rem 0;">
+      <div style="font-size:0.9rem;color:var(--green-dim);letter-spacing:1px;margin-bottom:0.3rem;">NOVO USUÁRIO:</div>
+      <div class="fin-row"><label>Usuário</label><input type="text" id="new-user" autocomplete="off"></div>
+      <div class="fin-row"><label>Senha</label><input type="password" id="new-pass"></div>
+      <div class="fin-btn-row">
+        <button class="fin-btn" onclick="adminCreate()">CRIAR</button>
+        <button class="fin-btn amber" onclick="closePanel()">FECHAR</button>
+      </div>
+      <div id="admin-msg" style="margin-top:0.4rem;font-size:1rem;min-height:1.2rem;"></div>
+    </div>
+
+  </div><!-- /right-panel -->
+</div><!-- /calc-screen -->
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let users = null;
+let currentUser = null;
+let currentRole = null;
+
+// RPN State
+let stack   = [0,0,0,0]; // X,Y,Z,T
+let memory  = new Array(20).fill(0);
+let lastX   = 0;
+let entry   = '';
+let justEntered = false;
+
+// CF state
+let cfFlows = [];
+let pctMode = 1;
+
+// ══════════════════════════════════════════════════════
+// SHA-256
+// ══════════════════════════════════════════════════════
+async function sha256Async(msg) {
+  const msgBuffer = new TextEncoder().encode(msg);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function saveUsers() {
+  localStorage.setItem('sfk_users', JSON.stringify(users));
+}
+
+// Inicializa usuários de forma async para garantir hash correto
+async function initUsers() {
+  const stored = localStorage.getItem('sfk_users');
+  if (stored) {
+    users = JSON.parse(stored);
+    // Migração: se admin ainda tiver hash antigo (texto puro), recria
+    if (users.admin && users.admin.hash === 'admin1978') {
+      users.admin.hash = await sha256Async('admin1978');
+      saveUsers();
+    }
+  } else {
+    const adminHash = await sha256Async('admin1978');
+    users = { admin: { hash: adminHash, role: 'admin' } };
+    saveUsers();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════════
+const bootLines = [
+  'ЗАГРУЗКА СИСТЕМЫ...          // LOADING SYSTEM...',
+  'ПРОВЕРКА ПАМЯТИ: 64KB OK     // MEMORY CHECK: OK',
+  'МПУ АКТИВИРОВАН  1.78MHz     // CPU ACTIVE',
+  'ФИНАНСОВЫЙ МОДУЛЬ: ЗАГРУЖЕН  // FINANCIAL MODULE OK',
+  'RPN СТЕК ИНИЦИАЛИЗИРОВАН     // STACK INIT OK',
+  'ПОЛЬЗОВАТЕЛИ: ЗАГРУЖЕНЫ      // USERS LOADED',
+  '══════════════════════════════════════',
+  '  СИСТЕМА ГОТОВА // SYSTEM READY  ',
+];
+
+window.addEventListener('load', async () => {
+  await initUsers();
+  runBoot();
+});
+
+function runBoot() {
+  const container = document.getElementById('boot-lines');
+  let i = 0;
+  function nextLine() {
+    if (i >= bootLines.length) {
+      setTimeout(showLogin, 800);
+      return;
+    }
+    const div = document.createElement('div');
+    div.className = 'boot-line glow-dim';
+    div.textContent = '  ' + bootLines[i];
+    if (i === bootLines.length - 1) div.className = 'boot-line glow';
+    container.appendChild(div);
+    requestAnimationFrame(() => { div.classList.add('visible'); });
+    i++;
+    setTimeout(nextLine, i === bootLines.length ? 600 : 220);
+  }
+  nextLine();
+}
+
+function showLogin() {
+  document.getElementById('boot-screen').classList.remove('active');
+  document.getElementById('login-screen').classList.add('active');
+  document.getElementById('login-user').focus();
+}
+
+document.getElementById('login-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+document.getElementById('login-user').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('login-pass').focus();
+});
+
+// ══════════════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════════════
+let loginAttempts = 0;
+
+async function resetAdmin() {
+  const h = await sha256Async('admin1978');
+  const existing = users ? {...users} : {};
+  existing['admin'] = { hash: h, role: 'admin' };
+  users = existing;
+  saveUsers();
+  document.getElementById('login-error').style.color = 'var(--green)';
+  document.getElementById('login-error').textContent = 'Admin resetado. Use: admin / admin1978';
+  setTimeout(() => {
+    document.getElementById('login-error').style.color = '';
+    document.getElementById('login-error').textContent = '';
+  }, 3000);
+}
+
+async function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value;
+  const h = await sha256Async(p);
+
+  if (users[u] && users[u].hash === h) {
+    currentUser = u;
+    currentRole = users[u].role;
+    document.getElementById('login-error').textContent = '';
+    showCalc();
+  } else {
+    loginAttempts++;
+    const rem = 3 - loginAttempts;
+    if (rem <= 0) {
+      document.getElementById('login-error').textContent = 'SISTEMA BLOQUEADO // ДОСТУП ЗАБЛОКИРОВАН';
+      document.querySelector('.login-btn').disabled = true;
+    } else {
+      document.getElementById('login-error').textContent = `ACESSO NEGADO // ОШИБКА // tentativas: ${rem}`;
+    }
+  }
+}
+
+function showCalc() {
+  document.getElementById('login-screen').classList.remove('active');
+  document.getElementById('calc-screen').classList.add('active');
+  document.getElementById('user-badge').textContent =
+    (currentRole === 'admin' ? '[ADMIN] ' : '[USER]  ') + currentUser.toUpperCase();
+  if (currentRole === 'admin') {
+    document.getElementById('admin-btn').removeAttribute('hidden');
+  }
+  updateDisplay();
+  log('ACESSO CONCEDIDO // ДОСТУП РАЗРЕШЁН', 'out-label');
+  log(`Usuário: ${currentUser.toUpperCase()}`, 'out-dim');
+  log('RPN ativo — use ENTER entre operandos.', 'out-dim');
+}
+
+function doLogout() {
+  currentUser = null; currentRole = null;
+  entry = ''; stack = [0,0,0,0];
+  document.getElementById('calc-screen').classList.remove('active');
+  document.getElementById('login-screen').classList.add('active');
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-error').textContent = '';
+  loginAttempts = 0;
+  document.querySelector('.login-btn').disabled = false;
+  closePanel();
+}
+
+// ══════════════════════════════════════════════════════
+// RPN ENGINE
+// ══════════════════════════════════════════════════════
+function pushStack(val) {
+  stack = [val, stack[0], stack[1], stack[2]];
+}
+function popStack() {
+  const v = stack[0];
+  stack = [stack[1], stack[2], stack[3], stack[3]];
+  return v;
+}
+function commitEntry() {
+  if (entry !== '') {
+    pushStack(parseFloat(entry));
+    entry = '';
+    justEntered = true;
+  }
+}
+
+function inputDigit(d) {
+  if (justEntered) { entry = ''; justEntered = false; }
+  if (entry === '0' && d !== '.') entry = d;
+  else entry += d;
+  updateDisplay();
+}
+
+function inputDot() {
+  if (justEntered) { entry = '0'; justEntered = false; }
+  if (!entry.includes('.')) entry += (entry === '' ? '0.' : '.');
+  updateDisplay();
+}
+
+function backspace() {
+  if (entry.length > 0) { entry = entry.slice(0,-1); updateDisplay(); }
+}
+
+function doEnter() {
+  if (entry !== '') {
+    pushStack(parseFloat(entry));
+    entry = '';
+    justEntered = false;
+  } else {
+    pushStack(stack[0]);
+  }
+  updateDisplay();
+  log(`ENTER → X=${fmt(stack[0])}`, 'out-dim');
+}
+
+function doOp(op) {
+  commitEntry();
+  lastX = stack[0];
+  try {
+    const b = popStack();
+    const a = popStack();
+    let r;
+    if (op==='+') r=a+b;
+    else if (op==='-') r=a-b;
+    else if (op==='*') r=a*b;
+    else if (op==='/') {
+      if (b===0) { pushStack(a); pushStack(b); notif('ERRO: DIV/0'); return; }
+      r=a/b;
+    }
+    pushStack(r);
+    entry=''; justEntered=true;
+    updateDisplay();
+    log(`${fmt(a)} ${op} ${fmt(b)} = ${fmt(r)}`, 'out-result');
+  } catch(e) { notif('ERRO: pilha vazia'); }
+}
+
+// ── Unary ops ──────────────────────────────────────────
+function calcSqrt()  { commitEntry(); lastX=stack[0]; if(stack[0]<0){notif('ERRO: √ negativo');return;} stack[0]=Math.sqrt(stack[0]); updateDisplay(); log(`√(${fmt(lastX)}) = ${fmt(stack[0])}`, 'out-result'); }
+function calcYX()    { commitEntry(); lastX=stack[0]; const b=popStack(),a=popStack(); const r=Math.pow(a,b); pushStack(r); updateDisplay(); log(`${fmt(a)}^${fmt(b)} = ${fmt(r)}`, 'out-result'); }
+function calc1X()    { commitEntry(); lastX=stack[0]; if(stack[0]===0){notif('ERRO: 1/0');return;} stack[0]=1/stack[0]; updateDisplay(); log(`1/${fmt(lastX)} = ${fmt(stack[0])}`, 'out-result'); }
+function calcLN()    { commitEntry(); lastX=stack[0]; if(stack[0]<=0){notif('ERRO: LN≤0');return;} stack[0]=Math.log(stack[0]); updateDisplay(); log(`LN(${fmt(lastX)}) = ${fmt(stack[0])}`, 'out-result'); }
+function calcEXP()   { commitEntry(); lastX=stack[0]; stack[0]=Math.exp(stack[0]); updateDisplay(); log(`e^${fmt(lastX)} = ${fmt(stack[0])}`, 'out-result'); }
+function calcINT()   { commitEntry(); lastX=stack[0]; stack[0]=Math.trunc(stack[0]); updateDisplay(); log(`INT(${fmt(lastX)}) = ${fmt(stack[0])}`, 'out-result'); }
+function calcFRAC()  { commitEntry(); lastX=stack[0]; stack[0]=stack[0]-Math.trunc(stack[0]); updateDisplay(); log(`FRAC(${fmt(lastX)}) = ${fmt(stack[0])}`, 'out-result'); }
+function calcABS()   { commitEntry(); lastX=stack[0]; stack[0]=Math.abs(stack[0]); updateDisplay(); log(`ABS(${fmt(lastX)}) = ${fmt(stack[0])}`, 'out-result'); }
+function calcCHS()   { if(entry!=='') { entry=entry.startsWith('-')?entry.slice(1):'-'+entry; } else { stack[0]=-stack[0]; } updateDisplay(); }
+function calcLASTX() { commitEntry(); pushStack(lastX); updateDisplay(); log(`LAST X = ${fmt(lastX)}`, 'out-result'); }
+function calcCLX()   { entry=''; stack[0]=0; updateDisplay(); }
+function calcCLST()  { entry=''; stack=[0,0,0,0]; updateDisplay(); log('PILHA LIMPA','out-dim'); }
+
+// ── STO/RCL ───────────────────────────────────────────
+function doSTO() {
+  const n = parseInt(document.getElementById('mem-slot').value);
+  if (isNaN(n)||n<0||n>19) { document.getElementById('mem-result').textContent='Slot inválido (0-19)'; return; }
+  commitEntry();
+  memory[n] = stack[0];
+  document.getElementById('mem-result').textContent = `M[${n}] = ${fmt(memory[n])}`;
+  renderMemGrid(); log(`STO ${n} = ${fmt(memory[n])}`, 'out-result');
+}
+function doRCL() {
+  const n = parseInt(document.getElementById('mem-slot').value);
+  if (isNaN(n)||n<0||n>19) { document.getElementById('mem-result').textContent='Slot inválido (0-19)'; return; }
+  pushStack(memory[n]);
+  updateDisplay();
+  document.getElementById('mem-result').textContent = `RCL ${n} → X = ${fmt(memory[n])}`;
+  log(`RCL ${n} = ${fmt(memory[n])}`, 'out-result');
+}
+function renderMemGrid() {
+  const g = document.getElementById('mem-grid');
+  g.innerHTML = '';
+  for (let i=0;i<20;i++) {
+    const d = document.createElement('div');
+    d.className = 'mem-cell' + (memory[i]!==0?' has-val':'');
+    d.title = `M[${i}] = ${memory[i]}`;
+    d.textContent = `M${i}\n${fmt(memory[i],2)}`;
+    d.style.whiteSpace='pre';
+    d.style.fontSize='0.65rem';
+    g.appendChild(d);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// TVM
+// ══════════════════════════════════════════════════════
+function calcTVM() {
+  const get = id => { const v=document.getElementById(id).value; return v===''?null:parseFloat(v); };
+  const n=get('tvm-n'), i_pct=get('tvm-i'), pv=get('tvm-pv'), pmt=get('tvm-pmt'), fv=get('tvm-fv');
+  const find = document.getElementById('tvm-find').value;
+  const r = i_pct !== null ? i_pct/100 : null;
+  let result;
+  try {
+    if (find==='FV') {
+      if(n===null||i_pct===null||pv===null||pmt===null) throw 'Preencha N, I, PV e PMT';
+      result = r===0 ? -pv-pmt*n : -pv*Math.pow(1+r,n) - pmt*(Math.pow(1+r,n)-1)/r;
+    } else if (find==='PV') {
+      if(n===null||i_pct===null||pmt===null||fv===null) throw 'Preencha N, I, PMT e FV';
+      result = r===0 ? -fv-pmt*n : (-fv - pmt*(Math.pow(1+r,n)-1)/r) / Math.pow(1+r,n);
+    } else if (find==='PMT') {
+      if(n===null||i_pct===null||pv===null||fv===null) throw 'Preencha N, I, PV e FV';
+      result = r===0 ? -(pv+fv)/n : -(pv*Math.pow(1+r,n)+fv)*r/(Math.pow(1+r,n)-1);
+    } else if (find==='N') {
+      if(i_pct===null||pv===null||pmt===null||fv===null) throw 'Preencha I, PV, PMT e FV';
+      if (r===0) { result = pmt!==0?-(pv+fv)/pmt:Infinity; }
+      else { const a=fv+pmt/r, b=pv+pmt/r; if(b===0||a/b<=0) throw 'N sem solução'; result=Math.log(a/b)/Math.log(1+r)*-1; }
+    } else if (find==='I') {
+      if(n===null||pv===null||pmt===null||fv===null) throw 'Preencha N, PV, PMT e FV';
+      const f = r2 => pv*Math.pow(1+r2,n) + pmt*(Math.pow(1+r2,n)-1)/r2 + fv;
+      let lo=-0.9999, hi=10;
+      if (f(lo)*f(hi)>0) throw 'I não encontrado';
+      for(let k=0;k<300;k++){const m=(lo+hi)/2; f(m)*f(lo)<0?hi=m:lo=m;}
+      result = (lo+hi)/2*100;
+    }
+    document.getElementById('tvm-result').innerHTML = `<span class="glow">${find} = ${fmt(result,6)}</span>`;
+    pushStack(result); updateDisplay();
+    log(`TVM → ${find} = ${fmt(result)}`, 'out-result');
+  } catch(e) {
+    document.getElementById('tvm-result').innerHTML = `<span class="glow-red">ERRO: ${e}</span>`;
+  }
+}
+
+function clearTVM() {
+  ['tvm-n','tvm-i','tvm-pv','tvm-pmt','tvm-fv'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('tvm-result').textContent='';
+}
+
+// ══════════════════════════════════════════════════════
+// CASH FLOWS / NPV / IRR
+// ══════════════════════════════════════════════════════
+function addCF() {
+  const v = parseFloat(document.getElementById('cf-val').value);
+  if (isNaN(v)) { document.getElementById('cf-result').innerHTML='<span class="glow-red">Valor inválido</span>'; return; }
+  cfFlows.push(v);
+  document.getElementById('cf-val').value='';
+  renderCFList();
+}
+function clearCF() { cfFlows=[]; renderCFList(); document.getElementById('cf-result').textContent=''; }
+function renderCFList() {
+  const el = document.getElementById('cf-list');
+  if (cfFlows.length===0) { el.textContent='(nenhum fluxo)'; return; }
+  el.innerHTML = cfFlows.map((v,i)=>`<div class="output-line"><span style="color:var(--amber)">[${i===0?'CF0':' CF'+i}]</span> ${fmt(v)}</div>`).join('');
+}
+function calcNPV() {
+  if (cfFlows.length<2) { document.getElementById('cf-result').innerHTML='<span class="glow-red">Mínimo 2 fluxos (CF0 e CF1)</span>'; return; }
+  const rate = parseFloat(document.getElementById('cf-rate').value)/100;
+  if (isNaN(rate)) { document.getElementById('cf-result').innerHTML='<span class="glow-red">Taxa inválida</span>'; return; }
+  const npv = cfFlows.reduce((acc,cf,i)=>acc+cf/Math.pow(1+rate,i),0);
+  document.getElementById('cf-result').innerHTML=`<span class="glow">NPV = ${fmt(npv,4)}</span>`;
+  pushStack(npv); updateDisplay(); log(`NPV = ${fmt(npv)}`, 'out-result');
+}
+function calcIRR() {
+  if (cfFlows.length<2) { document.getElementById('cf-result').innerHTML='<span class="glow-red">Mínimo 2 fluxos</span>'; return; }
+  const f = r => cfFlows.reduce((acc,cf,i)=>acc+cf/Math.pow(1+r,i),0);
+  let lo=-0.9999, hi=10;
+  if (f(lo)*f(hi)>0) { document.getElementById('cf-result').innerHTML='<span class="glow-red">IRR não encontrada</span>'; return; }
+  for(let k=0;k<300;k++){const m=(lo+hi)/2; f(m)*f(lo)<0?hi=m:lo=m;}
+  const irr=(lo+hi)/2*100;
+  document.getElementById('cf-result').innerHTML=`<span class="glow">IRR = ${fmt(irr,4)} %</span>`;
+  pushStack(irr); updateDisplay(); log(`IRR = ${fmt(irr)} %`, 'out-result');
+}
+
+// ══════════════════════════════════════════════════════
+// AMORTIZAÇÃO
+// ══════════════════════════════════════════════════════
+function calcAmort() {
+  const pv  = parseFloat(document.getElementById('am-pv').value);
+  const i   = parseFloat(document.getElementById('am-i').value)/100;
+  const n   = parseInt(document.getElementById('am-n').value);
+  const tp  = document.getElementById('am-tipo').value;
+  if (isNaN(pv)||isNaN(i)||isNaN(n)||n<=0) {
+    document.getElementById('amort-result').innerHTML='<span style="color:var(--red)">Dados inválidos</span>'; return;
+  }
+  let rows = '';
+  let saldo = pv;
+  const r = i;
+  if (tp==='price') {
+    const pmt = r===0 ? pv/n : pv*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
+    rows = Array.from({length:n},(_,idx)=>{
+      const j=saldo*r, a=pmt-j; saldo-=a;
+      return `<tr><td>${idx+1}</td><td>${fmt(pmt)}</td><td>${fmt(j)}</td><td>${fmt(a)}</td><td>${fmt(Math.max(saldo,0))}</td></tr>`;
+    }).join('');
+  } else {
+    const amort=pv/n;
+    rows = Array.from({length:n},(_,idx)=>{
+      const j=saldo*r, pmt2=amort+j; saldo-=amort;
+      return `<tr><td>${idx+1}</td><td>${fmt(pmt2)}</td><td>${fmt(j)}</td><td>${fmt(amort)}</td><td>${fmt(Math.max(saldo,0))}</td></tr>`;
+    }).join('');
+  }
+  document.getElementById('amort-result').innerHTML=
+    `<table class="amort-table"><thead><tr><th>Per</th><th>Parcela</th><th>Juros</th><th>Amort</th><th>Saldo</th></tr></thead><tbody>${rows}</tbody></table>`;
+  log('Tabela de amortização gerada','out-label');
+}
+
+// ══════════════════════════════════════════════════════
+// PORCENTAGEM
+// ══════════════════════════════════════════════════════
+function pctOp(m) {
+  pctMode = m;
+  const labels = [
+    ['Base','Taxa (%)'],
+    ['Valor base','Novo valor'],
+    ['Base','Acréscimo (%)'],
+    ['Base','Desconto (%)'],
+  ];
+  document.getElementById('pct-lbl1').textContent = labels[m-1][0];
+  document.getElementById('pct-lbl2').textContent = labels[m-1][1];
+  document.getElementById('pct-result').textContent='';
+}
+function calcPct() {
+  const a=parseFloat(document.getElementById('pct-a').value);
+  const b=parseFloat(document.getElementById('pct-b').value);
+  if (isNaN(a)||isNaN(b)) { document.getElementById('pct-result').innerHTML='<span class="glow-red">Dados inválidos</span>'; return; }
+  let r, label;
+  if (pctMode===1) { r=a*b/100; label=`% de valor = ${fmt(r)}`; }
+  else if (pctMode===2) { r=(b-a)/a*100; label=`Variação = ${fmt(r)} %`; }
+  else if (pctMode===3) { r=a*(1+b/100); label=`Acréscimo = ${fmt(r)}`; }
+  else { r=a*(1-b/100); label=`Desconto = ${fmt(r)}`; }
+  document.getElementById('pct-result').innerHTML=`<span class="glow">${label}</span>`;
+  pushStack(r); updateDisplay(); log(label,'out-result');
+}
+
+// ══════════════════════════════════════════════════════
+// ADMIN
+// ══════════════════════════════════════════════════════
+function renderAdminList() {
+  const el = document.getElementById('admin-user-list');
+  el.innerHTML = Object.entries(users).map(([u,d])=>`
+    <div class="admin-user-row">
+      <span>${d.role==='admin'?'[ADMIN]':'[USER] '} ${u}</span>
+      ${u!=='admin'?`<button class="admin-del-btn" onclick="adminDelete('${u}')">DEL</button>`:'<span style="color:var(--green-dark);font-size:0.8rem;">protegido</span>'}
+    </div>`).join('');
+}
+async function adminCreate() {
+  const u = document.getElementById('new-user').value.trim();
+  const p = document.getElementById('new-pass').value;
+  if (!u||!p) { document.getElementById('admin-msg').innerHTML='<span class="glow-red">Preencha usuário e senha</span>'; return; }
+  if (users[u]) { document.getElementById('admin-msg').innerHTML='<span class="glow-red">Usuário já existe</span>'; return; }
+  const h = await sha256Async(p);
+  users[u] = {hash:h, role:'user'};
+  saveUsers();
+  document.getElementById('new-user').value='';
+  document.getElementById('new-pass').value='';
+  document.getElementById('admin-msg').innerHTML=`<span class="glow">Usuário '${u}' criado.</span>`;
+  renderAdminList();
+  log(`Admin: usuário '${u}' criado`,'out-label');
+}
+function adminDelete(u) {
+  if (!confirm(`Deletar usuário '${u}'?`)) return;
+  delete users[u];
+  saveUsers();
+  renderAdminList();
+  log(`Admin: usuário '${u}' removido`,'out-dim');
+}
+
+// ══════════════════════════════════════════════════════
+// PANELS
+// ══════════════════════════════════════════════════════
+const panels = ['tvm','cf','amort','pct','mem','help','admin'];
+const titles = {
+  tvm:   'TVM // ВРЕМЯ-СТОИМОСТЬ ДЕНЕГ',
+  cf:    'FLUXOS DE CAIXA // ДЕНЕЖНЫЕ ПОТОКИ',
+  amort: 'AMORTIZAÇÃO // АМОРТИЗАЦИЯ',
+  pct:   'PORCENTAGEM // ПРОЦЕНТ',
+  mem:   'MEMÓRIA // ПАМЯТЬ (M0–M19)',
+  help:  'СПРАВКА // AJUDA',
+  admin: 'ПАНЕЛЬ АДМИНИСТРАТОРА',
+};
+
+function openPanel(name) {
+  if (name==='admin' && currentRole!=='admin') { notif('ACESSO NEGADO'); return; }
+  // Hide output, hide all forms
+  document.getElementById('output-area').style.display='none';
+  panels.forEach(p => {
+    const el=document.getElementById('form-'+p);
+    if(el) el.classList.remove('active');
+  });
+  const el = document.getElementById('form-'+name);
+  if (!el) return;
+  el.classList.add('active');
+  document.getElementById('right-title').textContent = titles[name] || name.toUpperCase();
+  if (name==='mem') renderMemGrid();
+  if (name==='admin') renderAdminList();
+}
+function closePanel() {
+  panels.forEach(p => {
+    const el=document.getElementById('form-'+p);
+    if(el) el.classList.remove('active');
+  });
+  document.getElementById('output-area').style.display='block';
+  document.getElementById('right-title').textContent='OUTPUT // ВЫВОД';
+}
+
+// ══════════════════════════════════════════════════════
+// DISPLAY & LOG
+// ══════════════════════════════════════════════════════
+function fmt(v, dec=4) {
+  if (v===null||v===undefined) return '------';
+  if (!isFinite(v)) return v>0?'+∞':'-∞';
+  return v.toFixed(dec);
+}
+
+function updateDisplay() {
+  const disp = entry !== '' ? parseFloat(entry) : stack[0];
+  document.getElementById('main-display').textContent = fmt(isNaN(disp)?0:disp);
+  document.getElementById('entry-display').textContent = entry ? `DIGITANDO: ${entry}` : '\u00a0';
+  document.getElementById('st-X').textContent = fmt(stack[0]);
+  document.getElementById('st-Y').textContent = fmt(stack[1]);
+  document.getElementById('st-Z').textContent = fmt(stack[2]);
+  document.getElementById('st-T').textContent = fmt(stack[3]);
+  document.getElementById('lastx-disp').textContent = fmt(lastX);
+}
+
+function log(text, cls='output-line') {
+  const area = document.getElementById('output-area');
+  const div = document.createElement('div');
+  div.className = 'output-line ' + cls;
+  div.textContent = text;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function notif(msg) {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.className = 'notif show';
+  setTimeout(()=>n.className='notif', 2600);
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('calc-screen').classList.contains('active')) return;
+  // Don't intercept when typing in input fields
+  if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key>='0'&&e.key<='9') inputDigit(e.key);
+  else if (e.key==='.') inputDot();
+  else if (e.key==='Enter') doEnter();
+  else if (e.key==='+') doOp('+');
+  else if (e.key==='-') doOp('-');
+  else if (e.key==='*') doOp('*');
+  else if (e.key==='/') { e.preventDefault(); doOp('/'); }
+  else if (e.key==='Backspace') backspace();
+  else if (e.key==='Escape') closePanel();
+});
+
+// Init display
+updateDisplay();
+
+// ══════════════════════════════════════════════════════
+// PWA — MANIFEST + SERVICE WORKER
+// ══════════════════════════════════════════════════════
+
+// Manifest inline via Blob
+const manifest = {
+  name: "СПЕЦИАЛЬНЫЙ ФИНАНСОВЫЙ КАЛЬКУЛЯТОР",
+  short_name: "СФК-12",
+  description: "Calculadora Financeira Especial RPN — estilo soviético",
+  start_url: "./",
+  display: "standalone",
+  orientation: "portrait-primary",
+  background_color: "#000a02",
+  theme_color: "#000a02",
+  lang: "pt-BR",
+  icons: [
+    {
+      src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000a02'/%3E%3Crect x='16' y='16' width='480' height='480' fill='none' stroke='%2300ff41' stroke-width='10'/%3E%3Ctext x='256' y='210' font-family='monospace' font-size='90' fill='%2300ff41' text-anchor='middle'%3EСФК%3C/text%3E%3Ctext x='256' y='315' font-family='monospace' font-size='64' fill='%2300b32c' text-anchor='middle'%3E-12-%3C/text%3E%3Ctext x='256' y='390' font-family='monospace' font-size='30' fill='%23004a10' text-anchor='middle'%3EFINANC%20%2F%2F%20RPN%3C/text%3E%3C/svg%3E",
+      sizes: "any",
+      type: "image/svg+xml",
+      purpose: "any maskable"
+    }
+  ],
+  categories: ["finance", "utilities"],
+  shortcuts: [
+    { name: "Calculadora", url: "./", description: "Abrir СФК-12" }
+  ]
+};
+
+const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/manifest+json'});
+const manifestURL = URL.createObjectURL(manifestBlob);
+document.getElementById('pwa-manifest').setAttribute('href', manifestURL);
+
+// Service Worker inline via Blob
+const swCode = `
+const CACHE = 'sfk12-v1';
+const ASSETS = [self.location.href.replace('/sw.js','') || '/'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(CACHE).then(cache => {
+      return cache.addAll(ASSETS).catch(() => {});
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(cached => {
+      if (cached) return cached;
+      return fetch(e.request).then(response => {
+        if (!response || response.status !== 200 || response.type !== 'basic') return response;
+        const clone = response.clone();
+        caches.open(CACHE).then(cache => cache.put(e.request, clone));
+        return response;
+      }).catch(() => caches.match(e.request));
+    })
+  );
+});
+`;
+
+if ('serviceWorker' in navigator) {
+  const swBlob = new Blob([swCode], {type: 'application/javascript'});
+  const swURL = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swURL, {scope: './'})
+    .then(reg => {
+      console.log('[СФК-12] Service Worker registrado:', reg.scope);
+    })
+    .catch(err => console.warn('[СФК-12] SW não registrado:', err));
+}
+
+// ── Botão de instalação (Android Chrome) ──────────────
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Mostra botão de instalar na tela de login
+  const btn = document.getElementById('install-btn');
+  if (btn) btn.style.display = 'block';
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  const btn = document.getElementById('install-btn');
+  if (btn) btn.style.display = 'none';
+  notif('APP INSTALADO COM SUCESSO!');
+});
+
+function installPWA() {
+  if (!deferredPrompt) {
+    notif('USE: Chrome > Menu > "Adicionar à tela inicial"');
+    return;
+  }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(choice => {
+    if (choice.outcome === 'accepted') notif('INSTALANDO СФК-12...');
+    deferredPrompt = null;
+  });
+}
+</script>
+</body>
+</html>
